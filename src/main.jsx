@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../style.css";
 
@@ -17,7 +17,23 @@ const Icon = ({ name, size = 18 }) => {
 };
 
 function Header({ open, setOpen }) {
-  return <header className="site-header"><a className="brand" href="#home"><span className="brand-mark"><Icon name="leaf" size={18}/></span><span>โฮมเมด <strong>เครื่องสแกนโรคพืช</strong></span></a><button className="menu-toggle" onClick={() => setOpen(!open)} aria-label="เปิดเมนู" aria-expanded={open}><Icon name="menu"/></button><nav className={`main-nav${open ? " open" : ""}`}><a className="active" href="#home" onClick={() => setOpen(false)}>หน้าหลัก</a><a href="#scanner" onClick={() => setOpen(false)}>สแกนพืช</a><a href="#how-it-works" onClick={() => setOpen(false)}>วิธีใช้งาน</a><a href="#about" onClick={() => setOpen(false)}>เกี่ยวกับโครงการ</a></nav><a className="header-cta" href="#scanner">สแกนพืช <Icon name="arrow" size={14}/></a></header>;
+  const [active, setActive] = useState(() => window.location.hash || "#home");
+  const links = [["#home", "หน้าหลัก"], ["#scanner", "สแกนพืช"], ["#how-it-works", "วิธีใช้งาน"], ["#about", "เกี่ยวกับโครงการ"]];
+
+  useEffect(() => {
+    const sections = links.map(([id]) => document.querySelector(id)).filter(Boolean);
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (visible) setActive(`#${visible.target.id}`);
+    }, { rootMargin: "-25% 0px -60% 0px", threshold: [0.05, 0.2, 0.5] });
+    sections.forEach((section) => observer.observe(section));
+    const onHashChange = () => setActive(window.location.hash || "#home");
+    window.addEventListener("hashchange", onHashChange);
+    return () => { observer.disconnect(); window.removeEventListener("hashchange", onHashChange); };
+  }, []);
+
+  const navigate = (id) => { setActive(id); setOpen(false); };
+  return <header className="site-header"><a className="brand" href="#home" onClick={() => navigate("#home")}><span className="brand-mark"><Icon name="leaf" size={18}/></span><span>โฮมเมด <strong>เครื่องสแกนโรคพืช</strong></span></a><button className="menu-toggle" onClick={() => setOpen(!open)} aria-label="เปิดเมนู" aria-expanded={open}><Icon name="menu"/></button><nav className={`main-nav${open ? " open" : ""}`}>{links.map(([id, label]) => <a className={active === id ? "active" : ""} href={id} key={id} onClick={() => navigate(id)}>{label}</a>)}</nav><a className="header-cta" href="#scanner" onClick={() => navigate("#scanner")}>สแกนพืช <Icon name="arrow" size={14}/></a></header>;
 }
 
 function Hero() {
