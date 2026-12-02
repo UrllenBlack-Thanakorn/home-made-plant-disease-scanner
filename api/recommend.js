@@ -22,7 +22,7 @@ export default async function handler(req, res) {
         Authorization: `Bearer ${process.env.OPENTYPHOON_API_KEY}`,
       },
       body: JSON.stringify({
-        model: "typhoon-v2.1-12b-instruct",
+        model: "typhoon-v2.5-30b-a3b-instruct",
         temperature: 0.3,
         max_tokens: 420,
         messages: [
