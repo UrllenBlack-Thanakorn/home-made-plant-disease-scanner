@@ -16,6 +16,12 @@ The included `model/infer.py` supports TorchScript `.pth` files and `.pth` files
 
 The browser calls `/api/analyze` for disease candidates and `/api/recommend` for Thai care recommendations. Both API keys are used only by server-side proxies and are never shipped to the client. The local/API decision is handled server-side and is not shown in the demo UI; internal response metadata is retained to make the integration easy to inspect during review.
 
+## Local model vs. Vercel deployment
+
+ในเวอร์ชันที่รันบนเครื่อง (Local) ระบบจะแสดงตัวอย่างการใช้งานโมเดลที่ทีมเทรนเอง โดยโหลดน้ำหนักจากไฟล์ `.pth` และใช้ architecture ที่กำหนดไว้ใน `model/infer.py` ให้ตรงกับ notebook ในโฟลเดอร์ `Train` หากโมเดล local โหลดหรือประมวลผลไม่ได้ ระบบจะ fallback ไปใช้ API ตามที่กำหนดไว้
+
+สำหรับการ deploy ขึ้น Vercel ไม่สามารถนำไฟล์ `.pth` ที่อยู่ในเครื่อง เช่น `custom_homemade_model v1.pth` มาใช้งานโดยตรงได้ เพราะไฟล์ดังกล่าวไม่ได้ถูกส่งขึ้นไปพร้อมกับ `.env.local` และ Node Function ไม่ได้เป็น runtime สำหรับ PyTorch โดยตรง ดังนั้นโปรเจกต์จึงนำ Pl@ntNet API มาเป็น fallback และเป็นตัวอย่างของการเชื่อมต่อ API สำหรับ deployment บน Vercel โดยหน้าเว็บยังคงใช้ flow เดียวกันและไม่แสดงรายละเอียดแหล่งที่มาของผลลัพธ์
+
 ## Vercel deployment
 
 Import the repository into Vercel and add `PLANTNET_API_KEY` and `OPENTYPHOON_API_KEY` under Project Settings → Environment Variables. Vercel uses `api/analyze.js` and `api/recommend.js` as Serverless Functions and `dist` as the Vite build output.
