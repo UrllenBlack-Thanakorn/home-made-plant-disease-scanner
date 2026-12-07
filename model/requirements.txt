@@ -1,0 +1,5 @@
+# Dependencies for the optional local .pth inference path.
+# The frontend does not need these packages; only the server/local runtime does.
+torch
+torchvision
+Pillow
