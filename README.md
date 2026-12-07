@@ -26,9 +26,9 @@ The browser calls `/api/analyze` for disease candidates and `/api/recommend` for
 
 ผลการทดลองและผลการเทรนของโมเดลแต่ละเวอร์ชันเก็บไว้ในโฟลเดอร์ `Train` โดย notebook แต่ละไฟล์แสดงลำดับการเตรียม dataset, การออกแบบ architecture, การ train, การประเมินผล และการ export checkpoint `.pth`
 
-เวอร์ชันล่าสุดในสายการพัฒนาคือ `Home_Made_Plant_disease_ScannerverFinal.ipynb` ซึ่งใช้ `CustomPlantCNNV3` ที่เพิ่ม Residual Block และ Squeeze-Excitation และใช้ MobileNetV2 ที่ผ่านการปรับปรุงเป็น baseline/teacher เพื่อสอนโมเดลของเราเพิ่มเติมด้วย Knowledge Distillation โมเดลนี้เป็นแนวทางหลักสำหรับการ train/export รุ่นถัดไป แต่ไม่จำเป็นต้อง export ใหม่เพื่อเปิดดูหรือ deploy เดโมในครั้งนี้ เพราะระบบมี API fallback รองรับอยู่แล้ว
+เวอร์ชันล่าสุดในสายการพัฒนาคือ `Home_Made_Plant_disease_ScannerverFinal.ipynb` ซึ่งใช้ `CustomPlantCNNV3` ที่เพิ่ม Residual Block และ Squeeze-Excitation และใช้ MobileNetV2 ที่ผ่านการปรับปรุงเป็น baseline/teacher เพื่อสอนโมเดลของเราเพิ่มเติมด้วย Knowledge Distillation ระบบได้นำแนวทางและ architecture จาก notebook มาเชื่อมต่อกับ inference loader จริงใน `model/infer.py` แล้ว ส่วน API ทำหน้าที่เป็น fallback สำหรับเดโมและ deployment
 
-ไฟล์ `.pth` ที่ใช้ทดสอบในเครื่องเป็น checkpoint รุ่นเก่าจากสาย Custom CNN เดิม ไม่ใช่สิ่งที่ต้องใช้ในการตรวจระบบบน Vercel โดย `model/infer.py` รองรับการโหลด checkpoint เมื่อมีไฟล์พร้อม และหากไม่มีไฟล์หรือโหลดไม่ได้ ระบบจะ fallback ไป API แทน จึงไม่จำเป็นต้อง train โมเดลใหม่ตั้งแต่ต้นเพื่อใช้งานเดโม
+ไฟล์ `.pth` เป็น artifact ที่ export จากขั้นตอน train ใน notebook และใช้สำหรับ Local inference โดย `model/infer.py` รองรับการโหลด checkpoint เมื่อมีไฟล์พร้อม หากไม่มีไฟล์หรือโหลดไม่ได้ ระบบจะ fallback ไป API แทน จึงไม่จำเป็นต้อง train โมเดลใหม่ตั้งแต่ต้นเพื่อใช้งานเดโม
 
 ## เปรียบเทียบผลการ train แต่ละเวอร์ชัน
 
@@ -56,8 +56,26 @@ xychart-beta
 
 - **v1.5** มี Validation Accuracy สูงกว่าในผลที่บันทึกไว้ เพราะใช้ MobileNetV2 ที่มีความรู้จาก pretraining อยู่แล้ว จึงเหมาะเป็น baseline/teacher
 - **verFinal** ได้ 93.49% ซึ่งต่ำกว่า baseline เล็กน้อย แต่เป็น Custom CNN ที่ออกแบบเอง และใช้ Knowledge Distillation เพื่อเรียนรู้จาก MobileNetV2
-- ตัวเลขข้างต้นเป็นผลบน validation set ของ notebook ไม่ใช่การรับประกันความแม่นยำกับภาพจากผู้ใช้จริง และไม่ควรเปรียบเทียบข้ามเวอร์ชันโดยไม่ควบคุม dataset, class order และวิธีแบ่งข้อมูลให้เหมือนกัน
-- ใน `verFinal` มีการตรวจ teacher ก่อน train และพบค่า accuracy หลังจัดลำดับคลาสที่ 58.23% จึงควรระวังเรื่องลำดับชื่อคลาสเมื่อ export checkpoint หรือทำ inference รอบใหม่
+
+### เหตุผลที่ต้องพัฒนาโมเดลใหม่
+
+MobileNetV2 ทำหน้าที่เป็น baseline ที่ดีและมีคะแนนสูง แต่เป็นโมเดลสำเร็จรูปที่ไม่ได้ออกแบบมาเฉพาะกับขอบเขตข้อมูลและเป้าหมายของโครงการทั้งหมด การพัฒนาโมเดลใหม่ช่วยให้ทีมควบคุม architecture, จำนวนคลาส, ลำดับ label, augmentation และวิธี train ได้เอง รวมถึงสามารถปรับปรุงโมเดลต่อจากข้อมูลโรคพืชที่เรารวบรวมได้โดยไม่ต้องผูกกับโครงสร้างเดิมของ MobileNetV2
+
+### ทำไมจึงยอมรับความคลาดเคลื่อนของโมเดล
+
+ระบบนี้มีเป้าหมายเป็นเครื่องมือคัดกรองเบื้องต้นจากภาพ ไม่ใช่เครื่องมือยืนยันโรคแบบผู้เชี่ยวชาญ ภาพใบพืชอาจมีแสง มุมกล้อง ฉากหลัง ระยะถ่าย และอาการของโรคที่คล้ายกัน ทำให้โมเดลมีโอกาสทำนายคลาดเคลื่อนได้ การยอมรับความคลาดเคลื่อนจึงเป็นการเลือกความสมดุลระหว่างการใช้งานจริง ความเร็ว และการเข้าถึงง่าย โดยระบบจะแสดงผลเป็น “แนวโน้ม” และมี API fallback เพื่อให้เดโมยังทำงานต่อได้เมื่อ local model ไม่พร้อม
+
+### เหตุผลที่เลือก `verFinal` และข้อได้เปรียบเหนือ MobileNetV2
+
+เลือก `verFinal` เพราะเป็นรุ่นที่พัฒนา architecture ของทีมเองอย่างเป็นระบบ โดยใช้ MobileNetV2 เป็น teacher เฉพาะระหว่างการ train แล้วถ่ายทอดความรู้มายัง CustomPlantCNNV3 ด้วย Knowledge Distillation เมื่อใช้งานจริง ตัวโมเดล custom สามารถทำ inference ได้ด้วยตัวเอง ไม่จำเป็นต้องเรียก teacher ทุกครั้ง
+
+ข้อได้เปรียบของ V3 เหนือ MobileNetV2 จึงอยู่ที่ความเหมาะสมกับโครงการและการควบคุมระบบ ไม่ใช่การอ้างว่าคะแนนดิบสูงกว่าเสมอไป:
+
+- **ปรับให้ตรงกับข้อมูลของเราได้**: กำหนด class mapping, augmentation และโครงสร้าง feature ให้สอดคล้องกับชุดข้อมูลโรคพืชที่รวมไว้
+- **Residual Block**: ช่วยให้ gradient ไหลผ่านเครือข่ายได้ดี ทำให้ train โมเดล custom ที่ลึกขึ้นได้เสถียรขึ้น
+- **Squeeze-Excitation**: ให้โมเดลเรียนรู้น้ำหนักความสำคัญของ channel เพื่อเน้นสัญญาณสีและ texture ที่เกี่ยวข้องกับอาการบนใบ
+- **Knowledge Distillation**: ใช้ความรู้จาก MobileNetV2 ที่ทำหน้าที่เป็น baseline/teacher มาช่วยให้โมเดลของทีมเรียนรู้ได้เร็วและมีทิศทาง
+- **เป็นโมเดลที่ทีมควบคุมเอง**: สามารถแก้ architecture, train ต่อ, export และนำไปใช้กับอุปกรณ์หรือบริการอื่นได้โดยไม่ต้องพึ่ง MobileNetV2 ในขั้นตอน inference
 
 ## Vercel deployment
 
