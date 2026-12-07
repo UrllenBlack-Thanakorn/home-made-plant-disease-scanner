@@ -22,6 +22,14 @@ The browser calls `/api/analyze` for disease candidates and `/api/recommend` for
 
 สำหรับการ deploy ขึ้น Vercel ไม่สามารถนำไฟล์ `.pth` ที่อยู่ในเครื่อง เช่น `custom_homemade_model v1.pth` มาใช้งานโดยตรงได้ เพราะไฟล์ดังกล่าวไม่ได้ถูกส่งขึ้นไปพร้อมกับ `.env.local` และ Node Function ไม่ได้เป็น runtime สำหรับ PyTorch โดยตรง ดังนั้นโปรเจกต์จึงนำ Pl@ntNet API มาเป็น fallback และเป็นตัวอย่างของการเชื่อมต่อ API สำหรับ deployment บน Vercel โดยหน้าเว็บยังคงใช้ flow เดียวกันและไม่แสดงรายละเอียดแหล่งที่มาของผลลัพธ์
 
+## Model versions in `Train`
+
+ผลการทดลองและผลการเทรนของโมเดลแต่ละเวอร์ชันเก็บไว้ในโฟลเดอร์ `Train` โดย notebook แต่ละไฟล์แสดงลำดับการเตรียม dataset, การออกแบบ architecture, การ train, การประเมินผล และการ export checkpoint `.pth`
+
+เวอร์ชันล่าสุดในสายการพัฒนาคือ `Home_Made_Plant_disease_ScannerverFinal.ipynb` ซึ่งใช้ `CustomPlantCNNV3` ที่เพิ่ม Residual Block และ Squeeze-Excitation และใช้ MobileNetV2 ที่ผ่านการปรับปรุงเป็น baseline/teacher เพื่อสอนโมเดลของเราเพิ่มเติมด้วย Knowledge Distillation โมเดลนี้จึงเป็นแนวทางหลักที่ระบบ Local ควรชี้ไปใช้เมื่อมี checkpoint ของ `verFinal` แล้ว
+
+ไฟล์ `custom_homemade_model v1.pth` ที่ใช้ทดสอบในเครื่องปัจจุบันเป็น checkpoint รุ่นเก่าจากสาย Custom CNN เดิม ไม่ใช่ checkpoint ของ `verFinal` โดย `model/infer.py` รองรับรุ่นเก่านี้ไว้เพื่อให้ระบบ Local รันได้ทันที และสามารถขยาย/เปลี่ยน `PLANT_MODEL_PATH` ไปยัง checkpoint ของ `verFinal` ได้เมื่อ export โมเดลรุ่นล่าสุดเรียบร้อย
+
 ## Vercel deployment
 
 Import the repository into Vercel and add `PLANTNET_API_KEY` and `OPENTYPHOON_API_KEY` under Project Settings → Environment Variables. Vercel uses `api/analyze.js` and `api/recommend.js` as Serverless Functions and `dist` as the Vite build output.
