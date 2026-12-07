@@ -30,6 +30,35 @@ The browser calls `/api/analyze` for disease candidates and `/api/recommend` for
 
 ไฟล์ `.pth` ที่ใช้ทดสอบในเครื่องเป็น checkpoint รุ่นเก่าจากสาย Custom CNN เดิม ไม่ใช่สิ่งที่ต้องใช้ในการตรวจระบบบน Vercel โดย `model/infer.py` รองรับการโหลด checkpoint เมื่อมีไฟล์พร้อม และหากไม่มีไฟล์หรือโหลดไม่ได้ ระบบจะ fallback ไป API แทน จึงไม่จำเป็นต้อง train โมเดลใหม่ตั้งแต่ต้นเพื่อใช้งานเดโม
 
+## เปรียบเทียบผลการ train แต่ละเวอร์ชัน
+
+ตารางนี้สรุปจากผลลัพธ์ที่ถูกบันทึกไว้ใน output ของ notebook เท่านั้น เพื่อให้ตัวเลขตรวจสอบย้อนกลับได้และไม่ใส่ค่าที่ไม่มีหลักฐาน
+
+| เวอร์ชัน | โมเดลหลัก | แนวทาง | ข้อมูล/คลาส | ผลที่บันทึกได้ | คำอธิบาย |
+| --- | --- | --- | --- | ---: | --- |
+| v1.5 | MobileNetV2 ที่ปรับหัวจำแนก | Transfer learning / baseline ที่ปรับปรุง | 43,169 ภาพ / 37 คลาส | Val Acc **95.56%** | ใช้โมเดล pretrained เป็นจุดอ้างอิงที่แข็งแรงและเรียนรู้ได้เร็ว |
+| Custom CNN V2 | CNN ที่สร้างเอง | Train from scratch, augmentation, AdamW และ Cosine Annealing | Dataset รวม / จำนวนคลาสตาม checkpoint | **ไม่มีค่า final ใน output ที่ commit ไว้** | เป็นการทดลองเพิ่มความเป็นโมเดลของทีมเอง แต่ควรประเมินซ้ำหากต้องการตัวเลขสำหรับอ้างอิง |
+| verFinal | CustomPlantCNNV3 | Residual Block + Squeeze-Excitation + Knowledge Distillation จาก MobileNetV2 | 43,169 ภาพ / 37 คลาส | Best Val Acc **93.49%** | โมเดล custom รุ่นล่าสุด เน้นลดการพึ่งพาโมเดลสำเร็จรูปและให้ teacher ช่วยถ่ายทอดความรู้ |
+
+### กราฟ Validation Accuracy
+
+กราฟนี้แสดงเฉพาะเวอร์ชันที่มีค่า final บันทึกไว้ใน notebook ไม่รวม Custom CNN V2 เพราะไม่มีตัวเลขสรุปสุดท้ายที่ตรวจสอบได้
+
+```mermaid
+xychart-beta
+    title "Recorded Validation Accuracy"
+    x-axis ["v1.5 MobileNetV2", "verFinal CNN V3"]
+    y-axis "Accuracy (%)" 0 --> 100
+    bar [95.56, 93.49]
+```
+
+### อ่านผลอย่างไร
+
+- **v1.5** มี Validation Accuracy สูงกว่าในผลที่บันทึกไว้ เพราะใช้ MobileNetV2 ที่มีความรู้จาก pretraining อยู่แล้ว จึงเหมาะเป็น baseline/teacher
+- **verFinal** ได้ 93.49% ซึ่งต่ำกว่า baseline เล็กน้อย แต่เป็น Custom CNN ที่ออกแบบเอง และใช้ Knowledge Distillation เพื่อเรียนรู้จาก MobileNetV2
+- ตัวเลขข้างต้นเป็นผลบน validation set ของ notebook ไม่ใช่การรับประกันความแม่นยำกับภาพจากผู้ใช้จริง และไม่ควรเปรียบเทียบข้ามเวอร์ชันโดยไม่ควบคุม dataset, class order และวิธีแบ่งข้อมูลให้เหมือนกัน
+- ใน `verFinal` มีการตรวจ teacher ก่อน train และพบค่า accuracy หลังจัดลำดับคลาสที่ 58.23% จึงควรระวังเรื่องลำดับชื่อคลาสเมื่อ export checkpoint หรือทำ inference รอบใหม่
+
 ## Vercel deployment
 
 Import the repository into Vercel and add `PLANTNET_API_KEY` and `OPENTYPHOON_API_KEY` under Project Settings → Environment Variables. Vercel uses `api/analyze.js` and `api/recommend.js` as Serverless Functions and `dist` as the Vite build output.
